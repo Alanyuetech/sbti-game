@@ -2,6 +2,7 @@ window.SBTI = window.SBTI || {};
 
 SBTI.NPC = class {
     constructor(scene, x, y, config) {
+        const S = SBTI.SCALE;
         this.scene = scene;
         this.config = config;
         this.encounterCompleted = false;
@@ -13,13 +14,14 @@ SBTI.NPC = class {
         this.sprite.setImmovable(true);
         this.sprite.setDepth(1);
 
-        this.nameTag = scene.add.text(x, y - 14, config.name, {
-            fontSize: '5px', fontFamily: 'monospace', color: '#ffcd75',
-            backgroundColor: '#000000aa', padding: { x: 1, y: 0 }
+        this.nameTag = scene.add.text(x, y - 14 * S, config.name, {
+            fontSize: (6 * S) + 'px', fontFamily: 'monospace', color: '#ffcd75',
+            backgroundColor: '#000000cc', padding: { x: S, y: 0 }
         }).setOrigin(0.5).setDepth(3);
 
-        this.indicator = scene.add.text(x, y - 18, '!', {
-            fontSize: '7px', fontFamily: 'monospace', color: '#ef7d57'
+        this.indicator = scene.add.text(x, y - 22 * S, '!', {
+            fontSize: (8 * S) + 'px', fontFamily: 'monospace', color: '#ef7d57',
+            stroke: '#000000', strokeThickness: Math.max(1, S)
         }).setOrigin(0.5).setDepth(3);
 
         this._bobTimer = 0;
@@ -28,8 +30,9 @@ SBTI.NPC = class {
 
     update(time, delta) {
         if (!this.sprite || !this.sprite.active) return;
-        this.nameTag.setPosition(this.sprite.x, this.sprite.y - 14);
-        this.indicator.setPosition(this.sprite.x, this.sprite.y - 18);
+        const S = SBTI.SCALE;
+        this.nameTag.setPosition(this.sprite.x, this.sprite.y - 14 * S);
+        this.indicator.setPosition(this.sprite.x, this.sprite.y - 22 * S);
 
         if (this.encounterCompleted) {
             this.indicator.setVisible(false);
@@ -50,7 +53,7 @@ SBTI.NPC = class {
     }
 
     isPlayerNearby(playerSprite, range) {
-        range = range || 22;
+        range = range || 22 * SBTI.SCALE;
         return Phaser.Math.Distance.Between(
             this.sprite.x, this.sprite.y, playerSprite.x, playerSprite.y
         ) <= range;

@@ -5,8 +5,9 @@ SBTI.TownScene = new Phaser.Class({
         Phaser.Scene.call(this, { key: 'TownScene' });
     },
     create() {
-        this.physics.world.setBounds(0, 0, 480, 320);
-        this.cameras.main.setBounds(0, 0, 480, 320);
+        const S = SBTI.SCALE;
+        this.physics.world.setBounds(0, 0, 480 * S, 320 * S);
+        this.cameras.main.setBounds(0, 0, 480 * S, 320 * S);
 
         // 初始化SBTI引擎
         SBTI.gameState.currentEngine = new SBTI.SBTIEngine();
@@ -25,14 +26,14 @@ SBTI.TownScene = new Phaser.Class({
         // 创建玩家
         this.players = [];
         const p1 = SBTI.gameState.players[0];
-        this.players.push(new SBTI.Player(this, 240, 160, {
+        this.players.push(new SBTI.Player(this, 240 * S, 160 * S, {
             colorIdx: p1.colorIdx, hairIdx: p1.hairIdx,
             controls: { up: 'W', down: 'S', left: 'A', right: 'D', interact: 'E' }
         }));
 
         if (SBTI.gameState.mode === 'dual' && SBTI.gameState.players.length > 1) {
             const p2 = SBTI.gameState.players[1];
-            this.players.push(new SBTI.Player(this, 250, 160, {
+            this.players.push(new SBTI.Player(this, 250 * S, 160 * S, {
                 colorIdx: p2.colorIdx, hairIdx: p2.hairIdx,
                 controls: { up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', interact: 'ENTER' }
             }));
@@ -48,15 +49,16 @@ SBTI.TownScene = new Phaser.Class({
         this.cameras.main.startFollow(this.players[0].sprite, true, 0.1, 0.1);
 
         // UI: 进度条
-        this.progressText = this.add.text(5, 5, '', {
-            fontSize: '5px', fontFamily: 'monospace', color: '#ffcd75'
+        this.progressText = this.add.text(5 * S, 5 * S, '', {
+            fontSize: (6 * S) + 'px', fontFamily: 'monospace', color: '#ffcd75',
+            backgroundColor: '#000000cc', padding: { x: S, y: S }
         }).setScrollFactor(0).setDepth(10);
         this._updateProgress();
 
         // 互动提示
-        this.interactHint = this.add.text(120, 140, '', {
-            fontSize: '5px', fontFamily: 'monospace', color: '#ffcd75',
-            backgroundColor: '#000000aa', padding: { x: 2, y: 1 }
+        this.interactHint = this.add.text(120 * S, 140 * S, '', {
+            fontSize: (7 * S) + 'px', fontFamily: 'monospace', color: '#ffcd75',
+            backgroundColor: '#000000cc', padding: { x: 2 * S, y: S }
         }).setOrigin(0.5).setScrollFactor(0).setDepth(10).setVisible(false);
 
         this.inDialogue = false;
@@ -106,6 +108,7 @@ SBTI.TownScene = new Phaser.Class({
     },
 
     _buildMap() {
+        const S = SBTI.SCALE;
         const areas = [
             { name: 'mirror_house', x: 3, y: 3, label: '镜子屋' },
             { name: 'emotion_park', x: 25, y: 3, label: '情绪公园' },
@@ -118,7 +121,7 @@ SBTI.TownScene = new Phaser.Class({
         // 地面
         for (let ty = 0; ty < 20; ty++) {
             for (let tx = 0; tx < 30; tx++) {
-                const x = tx * 16; const y = ty * 16;
+                const x = tx * 16 * S; const y = ty * 16 * S;
                 // 道路
                 if ((ty >= 8 && ty <= 11) || (tx >= 12 && tx <= 17)) {
                     this.add.image(x, y, 'tile_road');
@@ -131,22 +134,23 @@ SBTI.TownScene = new Phaser.Class({
         // 中心广场
         for (let ty = 8; ty <= 11; ty++) {
             for (let tx = 12; tx <= 17; tx++) {
-                this.add.image(tx * 16, ty * 16, 'tile_stone');
+                this.add.image(tx * 16 * S, ty * 16 * S, 'tile_stone');
             }
         }
 
         // 区域入口
         areas.forEach(a => {
-            const bx = a.x * 16; const by = a.y * 16;
+            const bx = a.x * 16 * S; const by = a.y * 16 * S;
             this.add.image(bx, by, `entrance_${a.name}`);
-            this.add.text(bx + 8, by + 20, a.label, {
-                fontSize: '4px', fontFamily: 'monospace', color: '#f4f4f4'
+            this.add.text(bx + 8 * S, by + 20 * S, a.label, {
+                fontSize: (6 * S) + 'px', fontFamily: 'monospace', color: '#f4f4f4',
+                backgroundColor: '#000000aa', padding: { x: S, y: 0 }
             }).setOrigin(0.5);
 
             // 不可穿越的墙壁
-            const wall = this.physics.add.staticImage(bx + 8, by + 8);
+            const wall = this.physics.add.staticImage(bx + 8 * S, by + 8 * S);
             wall.setImmovable(true);
-            wall.body.setSize(16, 16);
+            wall.body.setSize(16 * S, 16 * S);
             wall.setVisible(false);
             this.walls.push(wall);
         });
@@ -154,20 +158,23 @@ SBTI.TownScene = new Phaser.Class({
         // 装饰树
         const trees = [[0,0],[7,0],[22,0],[29,0],[0,12],[29,12],[0,19],[29,19],[7,19],[22,19]];
         trees.forEach(([tx, ty]) => {
-            this.add.image(tx * 16, ty * 16, 'tile_tree');
-            const wall = this.physics.add.staticImage(tx * 16 + 8, ty * 16 + 8);
-            wall.setImmovable(true); wall.body.setSize(12, 6); wall.body.setOffset(2, 10);
+            this.add.image(tx * 16 * S, ty * 16 * S, 'tile_tree');
+            const wall = this.physics.add.staticImage(tx * 16 * S + 8 * S, ty * 16 * S + 8 * S);
+            wall.setImmovable(true);
+            wall.body.setSize(12 * S, 6 * S);
+            wall.body.setOffset(2 * S, 10 * S);
             wall.setVisible(false);
             this.walls.push(wall);
         });
 
         // 路灯
         [[12, 8], [17, 8], [12, 11], [17, 11]].forEach(([tx, ty]) => {
-            this.add.image(tx * 16, ty * 16, 'tile_lamp');
+            this.add.image(tx * 16 * S, ty * 16 * S, 'tile_lamp');
         });
     },
 
     _createNPCs() {
+        const S = SBTI.SCALE;
         const positions = {
             mirror_house: [{ x: 60, y: 75 }, { x: 90, y: 65 }, { x: 50, y: 90 }],
             emotion_park: [{ x: 420, y: 75 }, { x: 440, y: 85 }, { x: 400, y: 90 }],
@@ -177,12 +184,11 @@ SBTI.TownScene = new Phaser.Class({
             tavern: [{ x: 230, y: 75 }, { x: 250, y: 80 }, { x: 240, y: 70 }]
         };
 
-        let encounterIdx = 0;
         for (const area of SBTI.SPRITES.AREA_NAMES) {
             const count = area === 'tavern' ? 1 : 3;
             const npcsForArea = SBTI.ENCOUNTERS.filter(e => e.area === area);
             for (let i = 0; i < count; i++) {
-                const pos = positions[area][i] || { x: 240, y: 160 };
+                const basePos = positions[area][i] || { x: 240, y: 160 };
                 const enc = npcsForArea[i];
                 const npcNames = {
                     mirror_house: ['镜灵','倒影','回声'],
@@ -192,7 +198,7 @@ SBTI.TownScene = new Phaser.Class({
                     social_plaza: ['社牛','话唠','影子'],
                     tavern: ['酒保']
                 };
-                const npc = new SBTI.NPC(this, pos.x, pos.y, {
+                const npc = new SBTI.NPC(this, basePos.x * S, basePos.y * S, {
                     area: area, index: i,
                     name: (npcNames[area] && npcNames[area][i]) || 'NPC',
                     encounterId: enc ? enc.id : null

@@ -10,7 +10,20 @@ SBTI.SpriteGenerator = {
     },
 
     _canvasToTexture(scene, key, canvas) {
-        scene.textures.addCanvas(key, canvas);
+        const scale = (window.SBTI && SBTI.SCALE) || 1;
+        if (scale === 1) {
+            scene.textures.addCanvas(key, canvas);
+            return;
+        }
+        const scaled = document.createElement('canvas');
+        scaled.width = canvas.width * scale;
+        scaled.height = canvas.height * scale;
+        const sctx = scaled.getContext('2d');
+        sctx.imageSmoothingEnabled = false;
+        sctx.mozImageSmoothingEnabled = false;
+        sctx.webkitImageSmoothingEnabled = false;
+        sctx.drawImage(canvas, 0, 0, scaled.width, scaled.height);
+        scene.textures.addCanvas(key, scaled);
     },
 
     _registerPlayers(scene) {

@@ -1,4 +1,8 @@
 window.SBTI = window.SBTI || {};
+
+// Global scale factor: base game designed at 240x160, rendered at 3x for crisp text.
+SBTI.SCALE = 3;
+
 SBTI.gameState = {
     mode: null,          // 'single' | 'dual'
     players: [],         // [{color, hair, x, y}]
@@ -8,10 +12,13 @@ SBTI.gameState = {
     currentEngine: null  // SBTIEngine instance
 };
 
+const BASE_W = 240;
+const BASE_H = 160;
+
 const config = {
     type: Phaser.CANVAS,
-    width: 240,
-    height: 160,
+    width: BASE_W * SBTI.SCALE,
+    height: BASE_H * SBTI.SCALE,
     parent: 'game',
     pixelArt: true,
     roundPixels: true,
