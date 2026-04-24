@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SBTI 像素冒险</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+        #game { width: 100%; height: 100%; }
+        canvas {
+            image-rendering: pixelated !important;
+            image-rendering: crisp-edges !important;
+            -ms-interpolation-mode: nearest-neighbor !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="game"></div>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <!-- 按依赖顺序加载 -->
+    <script src="js/data/sprites.js?v=2"></script>
+    <script src="js/data/personalities.js?v=2"></script>
+    <script src="js/data/encounters.js?v=2"></script>
+    <script src="js/systems/sprite-generator.js?v=2"></script>
+    <script src="js/systems/sbti-engine.js?v=2"></script>
+    <script src="js/systems/audio-manager.js?v=2"></script>
+    <script src="js/entities/Player.js?v=2"></script>
+    <script src="js/entities/NPC.js?v=2"></script>
+    <script src="js/scenes/TitleScene.js?v=2"></script>
+    <script src="js/scenes/ModeSelectScene.js?v=2"></script>
+    <script src="js/scenes/CharSelectScene.js?v=2"></script>
+    <script src="js/scenes/TownScene.js?v=2"></script>
+    <script src="js/scenes/DialogueScene.js?v=2"></script>
+    <script src="js/scenes/ResultScene.js?v=2"></script>
+    <script src="js/main.js?v=2"></script>
+</body>
+</html>
