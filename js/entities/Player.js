@@ -2,9 +2,10 @@ window.SBTI = window.SBTI || {};
 
 SBTI.Player = class {
     constructor(scene, x, y, config) {
+        const S = SBTI.SCALE;
         this.scene = scene;
         this.config = config;
-        this.speed = 50;
+        this.speed = 50 * S;
         this.colorIdx = config.colorIdx;
         this.hairIdx = config.hairIdx;
 
@@ -12,8 +13,8 @@ SBTI.Player = class {
         this.sprite = scene.physics.add.sprite(x, y, key);
         this.sprite.setCollideWorldBounds(true);
         this.sprite.setDepth(1);
-        this.sprite.body.setSize(10, 8);
-        this.sprite.body.setOffset(3, 16);
+        this.sprite.body.setSize(10 * S, 8 * S);
+        this.sprite.body.setOffset(3 * S, 16 * S);
 
         this.facing = 'down';
         this.isMoving = false;

@@ -5,32 +5,49 @@ SBTI.DialogueScene = new Phaser.Class({
         Phaser.Scene.call(this, { key: 'DialogueScene' });
     },
     create(data) {
+        const S = SBTI.SCALE;
         this.encounter = data.encounter;
         this.npc = data.npc;
         this.mode = data.mode;
         this.playerIndex = data.playerIndex;
 
-        // 半透明覆盖
-        this.add.rectangle(120, 80, 240, 160, 0x000000, 0.6).setScrollFactor(0);
+        const W = 240 * S;
+        const H = 160 * S;
 
-        // 对话框
-        this.add.rectangle(120, 130, 230, 55, 0x1a1c2c, 0.95)
-            .setStrokeStyle(1, 0x566c86).setScrollFactor(0);
+        // 半透明覆盖
+        this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.65).setScrollFactor(0);
+
+        // 对话框（占下半屏的大部分，字体足够大）
+        const boxW = W - 20 * S;
+        const boxH = 75 * S;
+        const boxY = H - boxH / 2 - 8 * S;
+        this.add.rectangle(W / 2, boxY, boxW, boxH, 0x1a1c2c, 0.96)
+            .setStrokeStyle(Math.max(1, Math.floor(S / 2)), 0x73eff7)
+            .setScrollFactor(0);
+
+        const boxLeft = (W - boxW) / 2;
+        const boxTop = boxY - boxH / 2;
 
         // NPC名
-        this.add.text(10, 104, this.npc.config.name, {
-            fontSize: '6px', fontFamily: 'monospace', color: '#73eff7'
+        this.add.text(boxLeft + 6 * S, boxTop + 5 * S, this.npc.config.name, {
+            fontSize: (9 * S) + 'px', fontFamily: 'monospace', color: '#73eff7',
+            fontStyle: 'bold'
         }).setScrollFactor(0);
 
         // 场景文字
-        this.scenarioText = this.add.text(10, 112, '', {
-            fontSize: '5px', fontFamily: 'monospace', color: '#f4f4f4',
-            wordWrap: { width: 220 }
+        this.scenarioText = this.add.text(boxLeft + 6 * S, boxTop + 19 * S, '', {
+            fontSize: (7 * S) + 'px', fontFamily: 'monospace', color: '#f4f4f4',
+            wordWrap: { width: boxW - 12 * S }, lineSpacing: S
         }).setScrollFactor(0);
 
         // 选择项容器
         this.choiceTexts = [];
         this.selectedChoice = 0;
+
+        // 保存对话框数据供后续使用
+        this._boxLeft = boxLeft;
+        this._boxTop = boxTop;
+        this._boxW = boxW;
 
         // 状态: 'typing' -> 'choosing' -> 'done'
         this.state = 'typing';
@@ -40,6 +57,8 @@ SBTI.DialogueScene = new Phaser.Class({
 
         // 跳过/选择控制
         this.anyKey = this.input.keyboard.addKeys('E,ENTER,SPACE');
+        this.upKeys = this.input.keyboard.addKeys('W,UP');
+        this.downKeys = this.input.keyboard.addKeys('S,DOWN');
 
         SBTI.audio.playBGM('dialogue');
     },
@@ -65,15 +84,14 @@ SBTI.DialogueScene = new Phaser.Class({
                 this._showChoices();
             }
         } else if (this.state === 'choosing') {
-            // 上下选择
-            const up = this.input.keyboard.addKeys('W,UP');
-            const down = this.input.keyboard.addKeys('S,DOWN');
-            if (Phaser.Input.Keyboard.JustDown(up.W) || Phaser.Input.Keyboard.JustDown(up.UP)) {
+            if (Phaser.Input.Keyboard.JustDown(this.upKeys.W) ||
+                Phaser.Input.Keyboard.JustDown(this.upKeys.UP)) {
                 this.selectedChoice = (this.selectedChoice - 1 + this.encounter.choices.length) % this.encounter.choices.length;
                 SBTI.audio.playSFX('select');
                 this._updateChoiceHighlight();
             }
-            if (Phaser.Input.Keyboard.JustDown(down.S) || Phaser.Input.Keyboard.JustDown(down.DOWN)) {
+            if (Phaser.Input.Keyboard.JustDown(this.downKeys.S) ||
+                Phaser.Input.Keyboard.JustDown(this.downKeys.DOWN)) {
                 this.selectedChoice = (this.selectedChoice + 1) % this.encounter.choices.length;
                 SBTI.audio.playSFX('select');
                 this._updateChoiceHighlight();
@@ -92,11 +110,24 @@ SBTI.DialogueScene = new Phaser.Class({
         this.state = 'choosing';
         this.selectedChoice = 0;
 
+        const S = SBTI.SCALE;
+        // 把场景文字往上压缩，在其下方排列选项
+        const scenarioBottom = this.scenarioText.y + this.scenarioText.height;
+        const startY = Math.min(
+            scenarioBottom + 4 * S,
+            this._boxTop + 42 * S
+        );
+
         this.encounter.choices.forEach((ch, i) => {
-            const ct = this.add.text(15, 125 + i * 8, `  ${ch.text}`, {
-                fontSize: '5px', fontFamily: 'monospace', color: '#94b0c2',
-                wordWrap: { width: 210 }
-            }).setScrollFactor(0);
+            const ct = this.add.text(
+                this._boxLeft + 10 * S,
+                startY + i * 10 * S,
+                `  ${ch.text}`,
+                {
+                    fontSize: (7 * S) + 'px', fontFamily: 'monospace', color: '#94b0c2',
+                    wordWrap: { width: this._boxW - 20 * S }
+                }
+            ).setScrollFactor(0);
             this.choiceTexts.push(ct);
         });
         this._updateChoiceHighlight();

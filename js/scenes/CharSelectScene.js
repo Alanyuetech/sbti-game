@@ -5,22 +5,24 @@ SBTI.CharSelectScene = new Phaser.Class({
         Phaser.Scene.call(this, { key: 'CharSelectScene' });
     },
     create() {
+        const S = SBTI.SCALE;
         this.cameras.main.setBackgroundColor('#1a1c2c');
         this.colorIdx = 0; this.hairIdx = 0;
         const isDual = SBTI.gameState.mode === 'dual';
         const pNum = SBTI.gameState.currentPlayer || 0;
-        this.add.text(120, 10, isDual ? `玩家${pNum+1} 选择角色` : '选择你的角色', {
-            fontSize: '8px', fontFamily: 'monospace', color: '#ffcd75'
+        this.add.text(120 * S, 14 * S, isDual ? `玩家${pNum+1} 选择角色` : '选择你的角色', {
+            fontSize: (11 * S) + 'px', fontFamily: 'monospace', color: '#ffcd75'
         }).setOrigin(0.5);
-        this.preview = this.add.image(120, 60, 'player_0_0_down_0').setScale(4);
-        this.colorLabel = this.add.text(120, 108, '红', {
-            fontSize: '8px', fontFamily: 'monospace', color: '#f4f4f4'
+        // preview：贴图已经被 registerAll 放大了 SCALE 倍，再额外放大 2 倍即可
+        this.preview = this.add.image(120 * S, 60 * S, 'player_0_0_down_0').setScale(2);
+        this.colorLabel = this.add.text(120 * S, 110 * S, '红', {
+            fontSize: (10 * S) + 'px', fontFamily: 'monospace', color: '#f4f4f4'
         }).setOrigin(0.5);
-        this.hairLabel = this.add.text(120, 118, '短发', {
-            fontSize: '6px', fontFamily: 'monospace', color: '#94b0c2'
+        this.hairLabel = this.add.text(120 * S, 123 * S, '短发', {
+            fontSize: (8 * S) + 'px', fontFamily: 'monospace', color: '#94b0c2'
         }).setOrigin(0.5);
-        this.add.text(120, 135, '←→换色  ↑↓换发型  空格确认', {
-            fontSize: '5px', fontFamily: 'monospace', color: '#566c86'
+        this.add.text(120 * S, 143 * S, '←→换色  ↑↓换发型  空格确认', {
+            fontSize: (7 * S) + 'px', fontFamily: 'monospace', color: '#566c86'
         }).setOrigin(0.5);
 
         this.takenColors = (SBTI.gameState.players || []).map(p => p.colorIdx);
