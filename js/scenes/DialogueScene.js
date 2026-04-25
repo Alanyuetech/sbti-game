@@ -17,9 +17,9 @@ SBTI.DialogueScene = new Phaser.Class({
         // 半透明覆盖
         this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.65).setScrollFactor(0);
 
-        // 对话框（占下半屏的大部分，字体足够大）
+        // 对话框（占屏幕下方大部分，给中文换行和双人选择留足空间）
         const boxW = W - 20 * S;
-        const boxH = 75 * S;
+        const boxH = 104 * S;
         const boxY = H - boxH / 2 - 8 * S;
         this.add.rectangle(W / 2, boxY, boxW, boxH, 0x1a1c2c, 0.96)
             .setStrokeStyle(Math.max(1, Math.floor(S / 2)), 0x73eff7)
@@ -34,10 +34,14 @@ SBTI.DialogueScene = new Phaser.Class({
             fontStyle: 'bold'
         }).setScrollFactor(0);
 
+        this.turnText = this.add.text(boxLeft + boxW - 6 * S, boxTop + 6 * S, '', {
+            fontSize: (7 * S) + 'px', fontFamily: 'monospace', color: '#ffcd75'
+        }).setOrigin(1, 0).setScrollFactor(0);
+
         // 场景文字
         this.scenarioText = this.add.text(boxLeft + 6 * S, boxTop + 19 * S, '', {
             fontSize: (7 * S) + 'px', fontFamily: 'monospace', color: '#f4f4f4',
-            wordWrap: { width: boxW - 12 * S }, lineSpacing: S
+            wordWrap: { width: boxW - 12 * S, useAdvancedWrap: true }, lineSpacing: S
         }).setScrollFactor(0);
 
         // 选择项容器
@@ -48,12 +52,15 @@ SBTI.DialogueScene = new Phaser.Class({
         this._boxLeft = boxLeft;
         this._boxTop = boxTop;
         this._boxW = boxW;
+        this._boxH = boxH;
+        this._scenarioWrapWidth = boxW - 12 * S;
+        this._choiceWrapWidth = boxW - 24 * S;
 
         // 状态: 'typing' -> 'choosing' -> 'done'
+        this.turns = this._buildTurns();
+        this.turnIndex = 0;
         this.state = 'typing';
-        this._fullText = this.encounter.scenario;
-        this._charIdx = 0;
-        this._typeTimer = 0;
+        this._startTurn(0);
 
         // 跳过/选择控制
         this.anyKey = this.input.keyboard.addKeys('E,ENTER,SPACE');
@@ -70,7 +77,7 @@ SBTI.DialogueScene = new Phaser.Class({
                 this._typeTimer = 0;
                 if (this._charIdx < this._fullText.length) {
                     this._charIdx++;
-                    this.scenarioText.setText(this._fullText.substring(0, this._charIdx));
+                    this._setScenarioText(this._fullText.substring(0, this._charIdx));
                     if (this._charIdx % 3 === 0) SBTI.audio.playSFX('text');
                 } else {
                     this._showChoices();
@@ -80,19 +87,19 @@ SBTI.DialogueScene = new Phaser.Class({
             if (Phaser.Input.Keyboard.JustDown(this.anyKey.E) ||
                 Phaser.Input.Keyboard.JustDown(this.anyKey.ENTER) ||
                 Phaser.Input.Keyboard.JustDown(this.anyKey.SPACE)) {
-                this.scenarioText.setText(this._fullText);
+                this._setScenarioText(this._fullText);
                 this._showChoices();
             }
         } else if (this.state === 'choosing') {
             if (Phaser.Input.Keyboard.JustDown(this.upKeys.W) ||
                 Phaser.Input.Keyboard.JustDown(this.upKeys.UP)) {
-                this.selectedChoice = (this.selectedChoice - 1 + this.encounter.choices.length) % this.encounter.choices.length;
+                this.selectedChoice = (this.selectedChoice - 1 + this.currentTurn.choices.length) % this.currentTurn.choices.length;
                 SBTI.audio.playSFX('select');
                 this._updateChoiceHighlight();
             }
             if (Phaser.Input.Keyboard.JustDown(this.downKeys.S) ||
                 Phaser.Input.Keyboard.JustDown(this.downKeys.DOWN)) {
-                this.selectedChoice = (this.selectedChoice + 1) % this.encounter.choices.length;
+                this.selectedChoice = (this.selectedChoice + 1) % this.currentTurn.choices.length;
                 SBTI.audio.playSFX('select');
                 this._updateChoiceHighlight();
             }
@@ -105,6 +112,97 @@ SBTI.DialogueScene = new Phaser.Class({
         }
     },
 
+    _buildTurns() {
+        const firstPlayer = this.playerIndex || 0;
+        const turns = [{
+            playerIndex: firstPlayer,
+            scenario: this.encounter.scenario,
+            choices: this.encounter.choices,
+            effectKey: 'effects'
+        }];
+
+        if (this.mode === 'dual') {
+            const secondPlayer = firstPlayer === 0 ? 1 : 0;
+            if (this.encounter.dualSpecial && this.encounter.dualSpecial.player2Choices) {
+                turns.push({
+                    playerIndex: secondPlayer,
+                    scenario: this.encounter.dualSpecial.description || this.encounter.scenario,
+                    choices: this.encounter.dualSpecial.player2Choices,
+                    effectKey: 'crossEffects'
+                });
+            } else {
+                turns.push({
+                    playerIndex: secondPlayer,
+                    scenario: this.encounter.scenario,
+                    choices: this.encounter.choices,
+                    effectKey: 'effects'
+                });
+            }
+        }
+
+        return turns;
+    },
+
+    _startTurn(index) {
+        this.choiceTexts.forEach(ct => ct.destroy());
+        this.choiceTexts = [];
+        this.selectedChoice = 0;
+        this.turnIndex = index;
+        this.currentTurn = this.turns[index];
+        this.state = 'typing';
+        this._fullText = this.currentTurn.scenario;
+        this._charIdx = 0;
+        this._typeTimer = 0;
+        this._setScenarioText('');
+
+        const playerLabel = `玩家${this.currentTurn.playerIndex + 1}`;
+        if (this.turns.length > 1) {
+            this.turnText.setText(`${playerLabel}  ${index + 1}/${this.turns.length}`);
+        } else {
+            this.turnText.setText('');
+        }
+    },
+
+    _wrapText(text, maxWidth, fontSize) {
+        const maxUnits = Math.max(10, Math.floor(maxWidth / fontSize));
+        const lines = [];
+        let line = '';
+        let units = 0;
+
+        Array.from(text).forEach(ch => {
+            if (ch === '\n') {
+                lines.push(line);
+                line = '';
+                units = 0;
+                return;
+            }
+
+            const charUnits = /[\x00-\xff]/.test(ch) ? 0.55 : 1;
+            if (line && units + charUnits > maxUnits) {
+                lines.push(line);
+                line = ch;
+                units = charUnits;
+            } else {
+                line += ch;
+                units += charUnits;
+            }
+        });
+
+        if (line) lines.push(line);
+        return lines.join('\n');
+    },
+
+    _setScenarioText(text) {
+        const S = SBTI.SCALE;
+        this.scenarioText.setText(this._wrapText(text, this._scenarioWrapWidth, 7 * S));
+    },
+
+    _formatChoiceText(prefix, text) {
+        const S = SBTI.SCALE;
+        const lines = this._wrapText(text, this._choiceWrapWidth, 7 * S).split('\n');
+        return lines.map((line, i) => i === 0 ? `${prefix}${line}` : `  ${line}`).join('\n');
+    },
+
     _showChoices() {
         if (this.state === 'choosing') return;
         this.state = 'choosing';
@@ -113,22 +211,21 @@ SBTI.DialogueScene = new Phaser.Class({
         const S = SBTI.SCALE;
         // 把场景文字往上压缩，在其下方排列选项
         const scenarioBottom = this.scenarioText.y + this.scenarioText.height;
-        const startY = Math.min(
-            scenarioBottom + 4 * S,
-            this._boxTop + 42 * S
-        );
+        let nextY = scenarioBottom + 5 * S;
 
-        this.encounter.choices.forEach((ch, i) => {
+        this.currentTurn.choices.forEach((ch) => {
             const ct = this.add.text(
                 this._boxLeft + 10 * S,
-                startY + i * 10 * S,
-                `  ${ch.text}`,
+                nextY,
+                this._formatChoiceText('  ', ch.text),
                 {
                     fontSize: (7 * S) + 'px', fontFamily: 'monospace', color: '#94b0c2',
-                    wordWrap: { width: this._boxW - 20 * S }
+                    wordWrap: { width: this._choiceWrapWidth, useAdvancedWrap: true },
+                    lineSpacing: S
                 }
             ).setScrollFactor(0);
             this.choiceTexts.push(ct);
+            nextY += ct.height + 2 * S;
         });
         this._updateChoiceHighlight();
     },
@@ -136,39 +233,56 @@ SBTI.DialogueScene = new Phaser.Class({
     _updateChoiceHighlight() {
         this.choiceTexts.forEach((ct, i) => {
             if (i === this.selectedChoice) {
-                ct.setText(`▶ ${this.encounter.choices[i].text}`);
+                ct.setText(this._formatChoiceText('▶ ', this.currentTurn.choices[i].text));
                 ct.setColor('#ffcd75');
             } else {
-                ct.setText(`  ${this.encounter.choices[i].text}`);
+                ct.setText(this._formatChoiceText('  ', this.currentTurn.choices[i].text));
                 ct.setColor('#94b0c2');
             }
         });
     },
 
     _confirmChoice() {
-        const choice = this.encounter.choices[this.selectedChoice];
-        const engine = SBTI.gameState.currentEngine;
+        const choice = this.currentTurn.choices[this.selectedChoice];
+        const engine = this._getEngineForPlayer(this.currentTurn.playerIndex);
+        const effects = choice[this.currentTurn.effectKey] || choice.effects || choice.crossEffects || {};
 
         // 应用效果
-        engine.applyChoice(choice.effects);
-
-        // 记录完成
-        SBTI.gameState.completedEncounters.push(this.encounter.id);
-
-        // 酒馆特殊检测
-        if (this.encounter.area === 'tavern' && this.selectedChoice === 0) {
-            engine.triggerDrunk();
+        if (engine) {
+            engine.applyChoice(effects);
+            if (choice.trigger === 'DRUNK' || (this.encounter.area === 'tavern' && this.selectedChoice === 0)) {
+                engine.triggerDrunk();
+            }
         }
 
-        // 标记NPC完成
-        this.npc.complete();
-
         SBTI.audio.playSFX('confirm');
+
+        if (this.turnIndex < this.turns.length - 1) {
+            this._startTurn(this.turnIndex + 1);
+            return;
+        }
+
+        this._finishEncounter();
+    },
+
+    _getEngineForPlayer(playerIndex) {
+        const engines = SBTI.gameState.playerEngines || [];
+        return engines[playerIndex] || SBTI.gameState.currentEngine;
+    },
+
+    _finishEncounter() {
+        const town = this.scene.get('TownScene');
+
+        // 记录完成
+        if (town && town._completeEncounter) {
+            town._completeEncounter(this.npc, this.encounter.id);
+        } else if (!SBTI.gameState.completedEncounters.includes(this.encounter.id)) {
+            SBTI.gameState.completedEncounters.push(this.encounter.id);
+        }
         SBTI.audio.stopBGM();
 
         // 关闭场景，回到小镇
         this.scene.stop('DialogueScene');
-        const town = this.scene.get('TownScene');
-        town.scene.resume('TownScene');
+        if (town) town.scene.resume('TownScene');
     }
 });

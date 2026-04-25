@@ -6,6 +6,7 @@ SBTI.NPC = class {
         this.scene = scene;
         this.config = config;
         this.encounterCompleted = false;
+        this.remainingEncounters = (config.encounterIds && config.encounterIds.length) || (config.encounterId ? 1 : 0);
         this.originX = x;
         this.originY = y;
 
@@ -63,6 +64,18 @@ SBTI.NPC = class {
         this.encounterCompleted = true;
         this.indicator.setVisible(false);
         this.nameTag.setColor('#566c86');
+    }
+
+    setRemainingEncounters(count) {
+        this.remainingEncounters = count;
+        this.encounterCompleted = count <= 0;
+        if (this.encounterCompleted) {
+            this.complete();
+            return;
+        }
+        this.indicator.setVisible(true);
+        this.indicator.setText(count > 1 ? String(count) : '!');
+        this.nameTag.setColor('#ffcd75');
     }
 
     destroy() {

@@ -42,6 +42,8 @@ SBTI.ModeSelectScene = new Phaser.Class({
                 SBTI.gameState.players = [];
                 SBTI.gameState.completedEncounters = [];
                 SBTI.gameState.drunkTriggered = false;
+                SBTI.gameState.currentEngine = null;
+                SBTI.gameState.playerEngines = [];
                 SBTI.gameState.currentPlayer = 0;
                 SBTI.audio.playSFX('confirm');
                 this.scene.start('CharSelectScene');

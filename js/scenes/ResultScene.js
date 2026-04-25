@@ -9,15 +9,24 @@ SBTI.ResultScene = new Phaser.Class({
         this.cameras.main.setBackgroundColor('#1a1c2c');
         SBTI.audio.playBGM('result');
 
-        const engines = [];
-        if (SBTI.gameState.mode === 'dual') {
-            engines.push(SBTI.gameState.currentEngine);
-        } else {
-            engines.push(SBTI.gameState.currentEngine);
-        }
+        const flash = this.add.rectangle(120 * S, 80 * S, 240 * S, 160 * S, 0xffffff, 1);
+        this.tweens.add({ targets: flash, alpha: 0, duration: 800 });
 
-        const result = engines[0].matchPersonality();
-        this._showResult(result, 120 * S, 0);
+        const engines = SBTI.gameState.mode === 'dual'
+            ? SBTI.gameState.playerEngines
+            : [SBTI.gameState.currentEngine];
+
+        if (SBTI.gameState.mode === 'dual' && engines.length >= 2) {
+            const result1 = engines[0].matchPersonality();
+            const result2 = engines[1].matchPersonality();
+            this._showResult(result1, 62 * S, 0, engines[0], '玩家1', true);
+            this._showResult(result2, 178 * S, 0, engines[1], '玩家2', true);
+            this._showFriendship(engines[0], engines[1]);
+        } else {
+            const result = engines[0].matchPersonality();
+            this._showResult(result, 120 * S, 0, engines[0], '', false);
+        }
+        SBTI.audio.playSFX('fanfare');
 
         // 重新开始提示
         this.add.text(120 * S, 153 * S, '按 R 重新开始', {
@@ -28,58 +37,81 @@ SBTI.ResultScene = new Phaser.Class({
             SBTI.audio.stopBGM();
             SBTI.gameState = {
                 mode: null, players: [], completedEncounters: [],
-                scores: {}, drunkTriggered: false, currentEngine: null
+                scores: {}, drunkTriggered: false, currentEngine: null,
+                playerEngines: []
             };
             this.scene.start('TitleScene');
         });
     },
 
-    _showResult(result, cx, offsetY) {
+    _showResult(result, cx, offsetY, engine, title, compact) {
         const S = SBTI.SCALE;
-        // 闪光效果
-        const flash = this.add.rectangle(120 * S, 80 * S, 240 * S, 160 * S, 0xffffff, 1);
-        this.tweens.add({ targets: flash, alpha: 0, duration: 800 });
+        if (title) {
+            this.add.text(cx, (9 + offsetY) * S, title, {
+                fontSize: (8 * S) + 'px', fontFamily: 'monospace', color: '#73eff7'
+            }).setOrigin(0.5);
+        }
 
         // 人格代号（大字）
-        this.add.text(cx, (20 + offsetY) * S, result.id, {
-            fontSize: (22 * S) + 'px', fontFamily: 'monospace',
+        this.add.text(cx, (compact ? 27 : 20 + offsetY) * S, result.id, {
+            fontSize: ((compact ? 17 : 22) * S) + 'px', fontFamily: 'monospace',
             color: result.color || '#ffcd75',
             stroke: '#1a1c2c', strokeThickness: 2 * S
         }).setOrigin(0.5);
 
         // 中文名
-        this.add.text(cx, (40 + offsetY) * S, result.name, {
-            fontSize: (11 * S) + 'px', fontFamily: 'monospace', color: '#f4f4f4'
+        this.add.text(cx, (compact ? 43 : 40 + offsetY) * S, result.name, {
+            fontSize: ((compact ? 9 : 11) * S) + 'px', fontFamily: 'monospace', color: '#f4f4f4'
         }).setOrigin(0.5);
 
         // 匹配度
         if (result.matchScore !== undefined) {
-            this.add.text(cx, (52 + offsetY) * S, `匹配度 ${result.matchScore}%`, {
+            this.add.text(cx, (compact ? 54 : 52 + offsetY) * S, `匹配度 ${result.matchScore}%`, {
                 fontSize: (8 * S) + 'px', fontFamily: 'monospace', color: '#73eff7'
             }).setOrigin(0.5);
         }
 
         // 专属台词
-        this.add.text(cx, (62 + offsetY) * S, `"${result.quote}"`, {
+        this.add.text(cx, (compact ? 65 : 62 + offsetY) * S, `"${result.quote}"`, {
             fontSize: (8 * S) + 'px', fontFamily: 'monospace', color: '#ffcd75',
-            fontStyle: 'italic', wordWrap: { width: 220 * S }, align: 'center'
+            fontStyle: 'italic', wordWrap: { width: (compact ? 104 : 220) * S, useAdvancedWrap: true }, align: 'center'
         }).setOrigin(0.5);
 
         // 描述
-        this.add.text(cx, (76 + offsetY) * S, result.description, {
+        this.add.text(cx, (compact ? 83 : 76 + offsetY) * S, result.description, {
             fontSize: (7 * S) + 'px', fontFamily: 'monospace', color: '#94b0c2',
-            wordWrap: { width: 200 * S }, align: 'center'
+            wordWrap: { width: (compact ? 106 : 200) * S, useAdvancedWrap: true }, align: 'center'
         }).setOrigin(0.5, 0);
 
         // 15维度雷达图
-        if (SBTI.gameState.currentEngine) {
-            this._drawRadar(cx, (118 + offsetY) * S, 24 * S, SBTI.gameState.currentEngine.getRadarData());
+        if (engine) {
+            this._drawRadar(
+                cx,
+                (compact ? 125 : 118 + offsetY) * S,
+                (compact ? 15 : 24) * S,
+                engine.getRadarData(),
+                !compact
+            );
         }
 
-        SBTI.audio.playSFX('fanfare');
     },
 
-    _drawRadar(cx, cy, radius, data) {
+    _showFriendship(engine1, engine2) {
+        const S = SBTI.SCALE;
+        const levels1 = engine1.getDimensionLevels();
+        const levels2 = engine2.getDimensionLevels();
+        let matches = 0;
+        const dims = Object.keys(SBTI.DIMENSIONS);
+        dims.forEach(dim => {
+            if (levels1[dim] === levels2[dim]) matches++;
+        });
+        const score = Math.round((matches / dims.length) * 100);
+        this.add.text(120 * S, 146 * S, `双人默契度 ${score}%`, {
+            fontSize: (8 * S) + 'px', fontFamily: 'monospace', color: '#ffcd75'
+        }).setOrigin(0.5);
+    },
+
+    _drawRadar(cx, cy, radius, data, showLabels) {
         const S = SBTI.SCALE;
         const g = this.add.graphics();
         const sides = data.length;
@@ -128,13 +160,15 @@ SBTI.ResultScene = new Phaser.Class({
         });
 
         // 标签
-        data.forEach((dim, i) => {
-            const angle = (Math.PI * 2 / sides) * i - Math.PI / 2;
-            const lx = cx + Math.cos(angle) * (radius + 10 * S);
-            const ly = cy + Math.sin(angle) * (radius + 10 * S);
-            this.add.text(lx, ly, dim.label, {
-                fontSize: (6 * S) + 'px', fontFamily: 'monospace', color: '#94b0c2'
-            }).setOrigin(0.5);
-        });
+        if (showLabels) {
+            data.forEach((dim, i) => {
+                const angle = (Math.PI * 2 / sides) * i - Math.PI / 2;
+                const lx = cx + Math.cos(angle) * (radius + 10 * S);
+                const ly = cy + Math.sin(angle) * (radius + 10 * S);
+                this.add.text(lx, ly, dim.label, {
+                    fontSize: (6 * S) + 'px', fontFamily: 'monospace', color: '#94b0c2'
+                }).setOrigin(0.5);
+            });
+        }
     }
 });

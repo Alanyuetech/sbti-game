@@ -10,7 +10,12 @@ SBTI.TownScene = new Phaser.Class({
         this.cameras.main.setBounds(0, 0, 480 * S, 320 * S);
 
         // 初始化SBTI引擎
-        SBTI.gameState.currentEngine = new SBTI.SBTIEngine();
+        const playerCount = SBTI.gameState.mode === 'dual' ? 2 : 1;
+        SBTI.gameState.playerEngines = [];
+        for (let i = 0; i < playerCount; i++) {
+            SBTI.gameState.playerEngines.push(new SBTI.SBTIEngine());
+        }
+        SBTI.gameState.currentEngine = SBTI.gameState.playerEngines[0];
         SBTI.audio.playBGM('town');
 
         // 收集墙壁（需要在创建玩家后再添加碰撞）
@@ -22,6 +27,7 @@ SBTI.TownScene = new Phaser.Class({
         // 创建NPC
         this.npcs = [];
         this._createNPCs();
+        this._refreshNPCProgress();
 
         // 创建玩家
         this.players = [];
@@ -66,10 +72,10 @@ SBTI.TownScene = new Phaser.Class({
         // 在create中注册一次resume监听
         this.events.on('resume', () => {
             this.inDialogue = false;
+            this._refreshNPCProgress();
             this._updateProgress();
             if (SBTI.gameState.completedEncounters.length >= SBTI.ENCOUNTERS.length) {
-                SBTI.audio.stopBGM();
-                this.time.delayedCall(500, () => this.scene.start('ResultScene'));
+                this._goToResults(true);
             }
         });
     },
@@ -83,7 +89,7 @@ SBTI.TownScene = new Phaser.Class({
         let nearNPC = null;
         for (const p of this.players) {
             if (p.isInteractPressed()) {
-                nearNPC = this.npcs.find(n => !n.encounterCompleted && n.isPlayerNearby(p.sprite));
+                nearNPC = this.npcs.find(n => this._npcHasAvailableEncounter(n) && n.isPlayerNearby(p.sprite));
                 if (nearNPC) {
                     this._startEncounter(nearNPC, p);
                     break;
@@ -92,7 +98,7 @@ SBTI.TownScene = new Phaser.Class({
         }
 
         // 显示提示
-        const anyNear = this.npcs.find(n => !n.encounterCompleted &&
+        const anyNear = this.npcs.find(n => this._npcHasAvailableEncounter(n) &&
             this.players.some(p => n.isPlayerNearby(p.sprite)));
         if (anyNear) {
             this.interactHint.setVisible(true).setText('按 E/Enter 对话');
@@ -102,8 +108,7 @@ SBTI.TownScene = new Phaser.Class({
 
         // 完成检测
         if (SBTI.gameState.completedEncounters.length >= SBTI.ENCOUNTERS.length) {
-            SBTI.audio.stopBGM();
-            this.scene.start('ResultScene');
+            this._goToResults(false);
         }
     },
 
@@ -187,9 +192,12 @@ SBTI.TownScene = new Phaser.Class({
         for (const area of SBTI.SPRITES.AREA_NAMES) {
             const count = area === 'tavern' ? 1 : 3;
             const npcsForArea = SBTI.ENCOUNTERS.filter(e => e.area === area);
+            const encountersPerNPC = Math.ceil(npcsForArea.length / count);
             for (let i = 0; i < count; i++) {
                 const basePos = positions[area][i] || { x: 240, y: 160 };
-                const enc = npcsForArea[i];
+                const assignedEncounters = npcsForArea
+                    .slice(i * encountersPerNPC, (i + 1) * encountersPerNPC)
+                    .map(e => e.id);
                 const npcNames = {
                     mirror_house: ['镜灵','倒影','回声'],
                     emotion_park: ['暖暖','泪泪','笑笑'],
@@ -201,7 +209,8 @@ SBTI.TownScene = new Phaser.Class({
                 const npc = new SBTI.NPC(this, basePos.x * S, basePos.y * S, {
                     area: area, index: i,
                     name: (npcNames[area] && npcNames[area][i]) || 'NPC',
-                    encounterId: enc ? enc.id : null
+                    encounterId: assignedEncounters[0] || null,
+                    encounterIds: assignedEncounters
                 });
                 this.npcs.push(npc);
             }
@@ -209,7 +218,8 @@ SBTI.TownScene = new Phaser.Class({
     },
 
     _startEncounter(npc, player) {
-        const encounter = SBTI.ENCOUNTERS.find(e => e.id === npc.config.encounterId);
+        const encounterId = this._getNextEncounterId(npc);
+        const encounter = SBTI.ENCOUNTERS.find(e => e.id === encounterId);
         if (!encounter) return;
 
         this.inDialogue = true;
@@ -221,6 +231,56 @@ SBTI.TownScene = new Phaser.Class({
             mode: SBTI.gameState.mode
         });
         this.scene.pause();
+    },
+
+    _getCompletedSet() {
+        return new Set(SBTI.gameState.completedEncounters || []);
+    },
+
+    _getNPCEncounterIds(npc) {
+        return npc.config.encounterIds || (npc.config.encounterId ? [npc.config.encounterId] : []);
+    },
+
+    _getNextEncounterId(npc) {
+        const completed = this._getCompletedSet();
+        return this._getNPCEncounterIds(npc).find(id => !completed.has(id));
+    },
+
+    _npcHasAvailableEncounter(npc) {
+        return !!this._getNextEncounterId(npc);
+    },
+
+    _completeEncounter(npc, encounterId) {
+        if (!SBTI.gameState.completedEncounters.includes(encounterId)) {
+            SBTI.gameState.completedEncounters.push(encounterId);
+        }
+        if (npc) {
+            const remaining = this._getNPCEncounterIds(npc)
+                .filter(id => !SBTI.gameState.completedEncounters.includes(id))
+                .length;
+            npc.setRemainingEncounters(remaining);
+        }
+    },
+
+    _refreshNPCProgress() {
+        if (!this.npcs) return;
+        this.npcs.forEach(npc => {
+            const remaining = this._getNPCEncounterIds(npc)
+                .filter(id => !SBTI.gameState.completedEncounters.includes(id))
+                .length;
+            npc.setRemainingEncounters(remaining);
+        });
+    },
+
+    _goToResults(withDelay) {
+        if (this.ending) return;
+        this.ending = true;
+        SBTI.audio.stopBGM();
+        if (withDelay) {
+            this.time.delayedCall(500, () => this.scene.start('ResultScene'));
+        } else {
+            this.scene.start('ResultScene');
+        }
     },
 
     _updateProgress() {

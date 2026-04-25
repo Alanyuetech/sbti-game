@@ -9,7 +9,8 @@ SBTI.gameState = {
     completedEncounters: [],
     scores: {},          // { dimensionId: score }
     drunkTriggered: false,
-    currentEngine: null  // SBTIEngine instance
+    currentEngine: null, // SBTIEngine instance
+    playerEngines: []    // One SBTIEngine per player
 };
 
 const BASE_W = 240;
